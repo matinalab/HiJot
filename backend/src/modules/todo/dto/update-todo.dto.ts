@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsOptional, MaxLength } from 'class-validator';
+import { IsBoolean, IsString, IsNumber, IsOptional, MaxLength } from 'class-validator';
 
 export class UpdateTodoDto {
   @IsString()
@@ -24,5 +24,6 @@ export class UpdateTodoDto {
   tag?: number;
 
   @IsOptional()
+  @IsBoolean()
   isReminded?: boolean;
 }

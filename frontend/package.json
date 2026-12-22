@@ -5,7 +5,7 @@
   "productName": "HiJot",
   "main": "main.js",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite",
@@ -15,26 +15,21 @@
     "build:prod-deps": "node scripts/build-prod.js",
     "electron": "cross-env NODE_ENV=development electron .",
     "start": "concurrently --raw --kill-others-on-fail --kill-others \"npm:dev\" \"npm:electron\"",
-    "dist": "npm run build:renderer && electron-builder -c ./electron-builder.yml",
-    "dist:prod": "npm run build:renderer && npm run build:backend && npm run build:prod-deps && electron-builder -c ./electron-builder.yml",
+    "dist": "npm run dist:prod",
+    "dist:prod": "npm run build:renderer && npm run build:backend && npm run build:prod-deps && electron-builder -c ./electron-builder.yml --publish never",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "vue-tsc --noEmit"
   },
-  "dependencies": {
-    "vue": "^3.5.13",
-    "axios": "^1.7.9"
-  },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
     "vite": "^6.0.5",
-    "electron": "^33.2.1",
-    "electron-builder": "^25.1.8",
+    "electron": "44.13.3",
+    "electron-builder": "^26.0.0",
     "concurrently": "^9.1.2",
     "wait-on": "^8.0.1",
     "cross-env": "^7.0.3",
-    "vite-plugin-compression": "^0.5.1",
     "vite-plugin-html": "^3.2.2",
     "cssnano": "^7.0.6",
     "postcss": "^8.4.49",
@@ -45,6 +40,11 @@
     "@types/node": "^22.10.2",
     "vitest": "^2.1.8",
     "@vue/test-utils": "^2.4.6",
-    "jsdom": "^25.0.1"
-  }
+    "jsdom": "^25.0.1",
+    "terser": "^5.39.0",
+    "vue": "^3.5.13",
+    "axios": "^1.7.9",
+    "dompurify": "^3.2.4"
+  },
+  "author": "HiJot Team"
 }

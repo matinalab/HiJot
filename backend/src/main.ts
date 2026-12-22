@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import type { Request, Response, NextFunction } from 'express';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
@@ -17,6 +18,17 @@ async function bootstrap() {
     credentials: true,
   });
 
+  const token = process.env.HIJOT_TOKEN;
+  if (token) {
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (req.get('Authorization') !== 'Bearer ' + token) {
+        res.sendStatus(401);
+        return;
+      }
+      next();
+    });
+  }
+
   // 启用全局验证管道
   app.useGlobalPipes(
     new ValidationPipe({
@@ -31,11 +43,13 @@ async function bootstrap() {
   // 注册全局响应转换拦截器
   app.useGlobalInterceptors(new TransformInterceptor());
 
-  const port = process.env.PORT || 3000;
-  await app.listen(port);
-
-  logger.log(`HiJot Backend is running on: http://localhost:${port}`);
-  logger.log(`API endpoint: http://localhost:${port}/api`);
+  await app.listen(Number(process.env.PORT ?? 3000), '127.0.0.1');
+  const { port } = app.getHttpServer().address();
+  process.send?.({ port });
+  logger.log('API: http://127.0.0.1:' + port + '/api');
 }
 
+if (process.connected) {
+  process.once('disconnect', () => process.exit(0));
+}
 bootstrap();

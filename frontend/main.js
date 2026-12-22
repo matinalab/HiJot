@@ -1,12 +1,6 @@
-const { app, Menu, BrowserWindow, ipcMain, Tray, nativeImage, Notification } = require("electron");
+const { app, dialog, Menu, BrowserWindow, ipcMain, Tray, nativeImage, Notification } = require("electron");
 const path = require("path");
-const http = require("http");
-const { spawn } = require("child_process");
-
-// 隐藏未处理的 Promise 拒绝警告
-process.on('unhandledRejection', () => {
-  // 静默处理未捕获的 Promise 拒绝
-});
+const { launchBackend } = require('./backend');
 
 // ============================================
 // 配置常量
@@ -29,7 +23,6 @@ const CONFIG = {
     height: 500,
   },
   viteDevServer: 'http://localhost:5173',
-  backendPort: 3000,
   iconPath: path.join(__dirname, 'src/assets/note.png'),
   preloadPath: path.join(__dirname, 'src/preload.js'),
 };
@@ -37,120 +30,11 @@ const CONFIG = {
 // ============================================
 // 后端服务管理
 // ============================================
-let backendProcess = null;
-
-/**
- * 获取后端路径
- */
-function getBackendPath() {
-  if (app.isPackaged) {
-    // 打包后，后端在 resources/backend 目录
-    return path.join(process.resourcesPath, 'backend');
-  } else {
-    // 开发环境，后端在上级目录
-    return path.join(__dirname, '..', 'backend');
-  }
-}
-
-/**
- * 获取用户数据目录下的数据库路径
- */
-function getDatabasePath() {
-  const userDataPath = app.getPath('userData');
-  return path.join(userDataPath, 'hijot.db');
-}
-
-/**
- * 获取 Node.js 可执行文件路径
- */
-function getNodePath() {
-  if (app.isPackaged) {
-    // 打包后，使用系统 Node.js 或内嵌的 Node.js
-    // 优先检查是否有内嵌的 Node.js
-    const embeddedNode = path.join(process.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'node');
-    const fs = require('fs');
-    if (fs.existsSync(embeddedNode)) {
-      return embeddedNode;
-    }
-    // 回退到系统 Node.js
-    return process.platform === 'win32' ? 'node.exe' : 'node';
-  } else {
-    // 开发环境，使用系统 Node.js
-    return 'node';
-  }
-}
-
-/**
- * 启动后端服务
- */
-function startBackend() {
-  return new Promise((resolve, reject) => {
-    const backendPath = getBackendPath();
-    const mainFile = path.join(backendPath, 'dist', 'main.js');
-    const dbPath = getDatabasePath();
-    const nodePath = getNodePath();
-    
-    console.log(`[HiJot] Node.js 路径: ${nodePath}`);
-    console.log(`[HiJot] 后端路径: ${mainFile}`);
-    console.log(`[HiJot] 数据库路径: ${dbPath}`);
-    
-    // 使用 node 运行后端
-    backendProcess = spawn(nodePath, [mainFile], {
-      cwd: backendPath,
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        PORT: CONFIG.backendPort.toString(),
-        DB_PATH: dbPath,
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // Windows 下隐藏控制台窗口
-      windowsHide: true,
-    });
-
-    backendProcess.stdout.on('data', (data) => {
-      console.log(`[Backend] ${data.toString().trim()}`);
-    });
-
-    backendProcess.stderr.on('data', (data) => {
-      console.error(`[Backend Error] ${data.toString().trim()}`);
-    });
-
-    backendProcess.on('error', (err) => {
-      console.error('[HiJot] 后端启动失败:', err);
-      reject(err);
-    });
-
-    backendProcess.on('exit', (code) => {
-      console.log(`[HiJot] 后端进程退出，代码: ${code}`);
-      backendProcess = null;
-    });
-
-    // 等待后端服务就绪
-    waitForServer(`http://localhost:${CONFIG.backendPort}/api`, 30)
-      .then(() => {
-        console.log('[HiJot] 后端服务已就绪');
-        resolve();
-      })
-      .catch(reject);
-  });
-}
-
-/**
- * 停止后端服务
- */
-function stopBackend() {
-  if (backendProcess) {
-    console.log('[HiJot] 停止后端服务...');
-    if (process.platform === 'win32') {
-      // Windows 下使用 taskkill 强制结束进程树
-      spawn('taskkill', ['/pid', backendProcess.pid.toString(), '/f', '/t'], { windowsHide: true });
-    } else {
-      backendProcess.kill('SIGTERM');
-    }
-    backendProcess = null;
-  }
-}
+let backend;
+let connection;
+ipcMain.on('backend-connection', event => {
+  event.returnValue = connection ?? null;
+});
 
 // ============================================
 // 全局状态
@@ -163,7 +47,7 @@ const windows = {
 };
 
 let tray = null;
-let viteServerReady = false;
+let ready = false;
 let topFlag = true;
 
 // 设置应用用户模型ID
@@ -180,6 +64,7 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 } else {
   app.on('second-instance', () => {
+    if (!ready) return;
     const allWins = BrowserWindow.getAllWindows();
     if (allWins.length) {
       const mainWin = allWins[0];
@@ -192,111 +77,8 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 // 判断是否为开发环境
-const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+const isDev = !app.isPackaged;
 
-// ============================================
-// 工具函数
-// ============================================
-
-/**
- * 等待 Vite 开发服务器启动
- */
-function waitForServer(url, maxAttempts = 60) {
-  return new Promise((resolve, reject) => {
-    let attempts = 0;
-
-    const checkServer = () => {
-      attempts++;
-      const interval = attempts <= 10 ? 500 : 1000;
-      
-      const req = http.get(url, (res) => {
-        req.destroy();
-        viteServerReady = true;
-        console.log(`[HiJot] Vite服务器已就绪，共尝试 ${attempts} 次`);
-        resolve();
-      });
-
-      req.on('error', () => {
-        req.destroy();
-        if (attempts >= maxAttempts) {
-          reject(new Error(`等待服务器启动超时: ${url}`));
-        } else {
-          if (attempts % 10 === 0) {
-            console.log(`[HiJot] 等待Vite服务器启动... (${attempts}/${maxAttempts})`);
-          }
-          setTimeout(checkServer, interval);
-        }
-      });
-
-      req.setTimeout(1000, () => {
-        req.destroy();
-        if (attempts >= maxAttempts) {
-          reject(new Error(`等待服务器启动超时: ${url}`));
-        } else {
-          setTimeout(checkServer, interval);
-        }
-      });
-    };
-
-    checkServer();
-  });
-}
-
-/**
- * 通用 webPreferences 配置
- */
-function getWebPreferences(options = {}) {
-  return {
-    nodeIntegration: true,
-    contextIsolation: false,
-    preload: CONFIG.preloadPath,
-    ...options,
-  };
-}
-
-/**
- * 开发环境加载 URL
- */
-function loadDevURL(win, url, options = {}) {
-  const { openDevTools = false, maxRetries = 30, retryInterval = 1000 } = options;
-  
-  if (openDevTools) {
-    win.webContents.openDevTools({ mode: 'detach' });
-  }
-  
-  if (viteServerReady) {
-    win.loadURL(url);
-    return;
-  }
-  
-  waitForServer(CONFIG.viteDevServer, 60).then(() => {
-    win.loadURL(url);
-  }).catch((err) => {
-    console.error('[HiJot] Vite服务器启动超时:', err.message);
-    win.loadURL(url);
-  });
-  
-  let retryCount = 0;
-  win.webContents.on('did-fail-load', (event, errorCode) => {
-    if (errorCode === -106 || errorCode === -102) {
-      if (retryCount < maxRetries) {
-        retryCount++;
-        console.log(`[HiJot] 加载失败，重试中... (${retryCount}/${maxRetries})`);
-        setTimeout(() => win.loadURL(url), retryInterval);
-      } else {
-        console.error('[HiJot] 多次重试失败，请检查 Vite 开发服务器');
-      }
-    }
-  });
-}
-
-// ============================================
-// 窗口工厂
-// ============================================
-
-/**
- * 窗口配置映射
- */
 const windowConfigs = {
   floatBall: {
     width: CONFIG.floatBall.width,
@@ -307,7 +89,6 @@ const windowConfigs = {
     transparent: true,
     alwaysOnTop: true,
     show: true,
-    webPreferences: { enableRemoteModule: true },
     hash: '',
     devTools: false,
   },
@@ -368,7 +149,12 @@ function createWindow(type, parentWin = null) {
     alwaysOnTop: config.alwaysOnTop,
     show: config.show,
     icon: CONFIG.iconPath,
-    webPreferences: getWebPreferences(config.webPreferences || {}),
+    webPreferences: {
+      preload: CONFIG.preloadPath,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    },
   };
 
   // 配置窗口特殊处理
@@ -383,12 +169,16 @@ function createWindow(type, parentWin = null) {
 
   const win = new BrowserWindow(winOptions);
 
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+
   // 加载内容
   if (isDev) {
     const url = config.hash 
       ? `${CONFIG.viteDevServer}#${config.hash}` 
       : CONFIG.viteDevServer;
-    loadDevURL(win, url, { openDevTools: config.devTools && isDev });
+    win.loadURL(url);
+    if (config.devTools) win.webContents.openDevTools({ mode: 'detach' });
   } else {
     if (config.hash) {
       win.loadFile(path.join(__dirname, 'dist/index.html'), { hash: config.hash });
@@ -489,36 +279,35 @@ function createContextMenu() {
 // ============================================
 // 应用生命周期
 // ============================================
-app.on("ready", async () => {
-  // 生产环境启动后端服务
-  if (!isDev) {
-    console.log('[HiJot] 生产环境启动，正在启动后端服务...');
-    try {
-      await startBackend();
-      console.log('[HiJot] 后端服务启动成功');
-    } catch (err) {
-      console.error('[HiJot] 后端服务启动失败:', err.message);
-    }
+function reportFailure(error) {
+  dialog.showErrorBox('HiJot 无法连接本地服务', error.message);
+  app.quit();
+}
+
+app.whenReady().then(async () => {
+  if (isDev) {
+    const waitOn = require('wait-on');
+    const api = process.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000';
+    await waitOn({
+      resources: [CONFIG.viteDevServer, api + '/api/todo/stats'],
+      timeout: 60000,
+    });
   } else {
-    console.log('[HiJot] 开发环境启动，等待Vite服务器...');
-    try {
-      await waitForServer(CONFIG.viteDevServer, 60);
-      console.log('[HiJot] 创建悬浮球窗口...');
-    } catch (err) {
-      console.error('[HiJot] 等待Vite服务器超时:', err.message);
-    }
+    backend = launchBackend(process.resourcesPath, path.join(app.getPath('userData'), 'hijot.db'), reportFailure);
+    connection = await backend.ready;
   }
-  
+
+  ready = true;
   windows.floatBall = createWindow('floatBall');
   createTray();
-});
+}).catch(reportFailure);
 
 app.on("window-all-closed", () => {
   // 保持应用运行（托盘模式）
 });
 
 app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
+  if (ready && BrowserWindow.getAllWindows().length === 0) {
     windows.floatBall = createWindow('floatBall');
   }
 });
@@ -539,8 +328,8 @@ const broadcastToAll = (channel, data) => {
 // 显示待办窗口
 ipcMain.on("showTodo", () => {
   if (windows.todo) {
-    windows.todo.close();
-    windows.todo = null;
+    windows.todo.show();
+    return;
   }
   windows.todo = createWindow('todo');
   windows.todo.on("close", () => {
@@ -551,8 +340,8 @@ ipcMain.on("showTodo", () => {
 // 显示随笔窗口
 ipcMain.on("showEssay", () => {
   if (windows.essay) {
-    windows.essay.close();
-    windows.essay = null;
+    windows.essay.show();
+    return;
   }
   windows.essay = createWindow('essay');
   windows.essay.on("close", () => {
@@ -652,39 +441,7 @@ ipcMain.on('show-notification', (_event, data) => {
 // ============================================
 // 进程清理
 // ============================================
-const cleanExit = () => {
-  // 停止后端服务
-  stopBackend();
-  
-  const allWindows = BrowserWindow.getAllWindows();
-  allWindows.forEach(win => {
-    win.destroy();
-  });
-  
-  if (tray) {
-    tray.destroy();
-    tray = null;
-  }
-  
-  app.quit();
-  
-  if (process.platform === 'win32') {
-    setTimeout(() => {
-      process.exit(0);
-    }, 100);
-  }
-};
-
-['SIGINT', 'SIGTERM'].forEach((signal) => {
-  process.on(signal, cleanExit);
-});
-
-// 应用退出前清理
-app.on('before-quit', () => {
-  stopBackend();
-});
-
-app.on('will-quit', () => {
-  stopBackend();
-});
-
+app.on('before-quit', () => backend?.stop());
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => app.quit());
+}

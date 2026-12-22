@@ -13,7 +13,7 @@ import Todo from './views/Todo.vue'
 import Essay from './views/Essay.vue'
 import Config from './views/Config.vue'
 import { perfMonitor } from './utils/performance'
-import { optimizeInitialization, MemoryOptimizer } from './utils/startup'
+import { MemoryOptimizer } from './utils/startup'
 import { useTodoReminder } from './composables/useTodoReminder'
 
 // 视图映射
@@ -32,7 +32,7 @@ export default {
     Config
   },
   setup() {
-    const currentView = ref('FloatBall')
+    const currentView = ref(VIEW_MAP[window.location.hash.slice(1)] || 'FloatBall')
     let memoryOptimizer: MemoryOptimizer | null = null
     // 使用提醒服务
     const reminderService = useTodoReminder()
@@ -55,9 +55,6 @@ export default {
 
       // 根据 URL hash 决定显示哪个组件
       currentView.value = getViewFromHash(window.location.hash)
-
-      // 初始化优化
-      optimizeInitialization()
 
       // 启动内存监控（仅开发环境）
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment

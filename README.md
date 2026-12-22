@@ -1,259 +1,79 @@
+<p align="center"><img src="frontend/build/icon.png" width="80" alt=""></p>
+
 # HiJot
 
-<p align="center">
-  <img src="frontend/build/icon.png" width="120" alt="HiJot Logo">
+HiJot 把待办和随笔放在桌面悬浮球里。平时只显示待办数量，鼠标移上去就能记下一件事。记录保存在本机，无需注册。
+
+**[下载 Windows x64 安装包](https://github.com/matinalab/HiJot/releases/latest)** · [全部版本](https://github.com/matinalab/HiJot/releases) · [反馈问题](https://github.com/matinalab/HiJot/issues)
+
+在 Release 的 **Assets** 中选择 `HiJot.Setup.*.exe`，按向导安装。安装包包含运行环境，当前未做代码签名，Windows 可能显示“未知发布者”。
+
+<p>
+  <img src="docs/images/todo.png" width="320" alt="待办窗口：待完成和已完成分组">
+  <img src="docs/images/essay.png" width="320" alt="随心记窗口：展开的读书会随笔">
 </p>
 
-<p align="center">
-  一个轻量级桌面悬浮球工具，提供待办事项管理和随笔记录功能
-</p>
+## 第一次使用
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Electron-33.x-47848F?logo=electron" alt="Electron">
-  <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vue.js" alt="Vue">
-  <img src="https://img.shields.io/badge/Nest.js-10.x-E0234E?logo=nestjs" alt="Nest.js">
-  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript" alt="TypeScript">
-  <img src="https://img.shields.io/badge/License-MIT-green" alt="License">
-</p>
+- **看进度**：悬浮球显示未完成总数。有过期任务时显示“过期数 : 未完成总数”，例如 `2 : 5` 表示 5 件待办中有 2 件过期。
+- **记待办**：悬停后点 📝，用右下角的 **+** 新建，设置截止时间后按 `Ctrl + Enter`。双击未完成任务可修改，点击圆圈可完成或恢复。
+- **写随笔**：悬停后点 ✍️ 打开「随心记」，输入正文后按 `Ctrl + Enter` 保存。留空标题时会从正文提取，双击记录可编辑。
+- **调整悬浮球**：按住拖动，右键打开配置，调整颜色、透明度和系统提醒。关闭随笔入口后，单击悬浮球直接打开待办。
+- **隐藏或退出**：点击托盘图标可以隐藏或找回悬浮球。右键选择「退出」会停止应用和到期提醒。
 
-> 本项目设计灵感来源于 [HiLoop](https://github.com/baday19/HiLoop)，感谢原作者的开源分享。
+## 备份与恢复
 
----
+先从托盘退出 HiJot，再复制 `%APPDATA%\HiJot\hijot.db`。这个文件包含待办和随笔。恢复时先备份目标电脑上的同名文件，再用备份替换并重新启动。颜色、透明度和提醒开关保存在应用的本地存储中，单独复制数据库不会迁移这些偏好。
 
-## ✨ 功能特性
+## 从源码运行
 
-### 🎯 悬浮球
-- 桌面常驻悬浮球，实时显示待办统计（过期数量 : 待处理数量）
-- 支持拖拽移动位置
-- 鼠标悬停展开功能菜单
-- 可配置透明度和主题颜色
-- 支持置顶/取消置顶
-- 有过期任务时悬浮球闪烁提醒
-
-### 📝 待办事项
-- 创建、编辑、删除待办
-- 设置截止时间
-- 过期任务高亮显示
-- 完成/恢复状态切换
-- 系统通知提醒（可选）
-- 双击快速编辑
-
-### ✍️ 随笔记录
-- 富文本编辑，支持图片
-- 标题自动提取
-- 展开/收起内容预览
-- 快捷键保存（Ctrl + Enter）
-
-### ⚙️ 系统功能
-- 系统托盘常驻，点击显示/隐藏悬浮球
-- 单实例运行，防止重复启动
-- 数据本地存储，安全可靠
-- 支持 Windows / macOS / Linux
-
----
-
-## 🛠️ 技术栈
-
-| 层级 | 技术 | 说明 |
-|:---:|:---:|:---|
-| 桌面框架 | Electron 33.x | 跨平台桌面应用 |
-| 前端框架 | Vue 3.5 | Composition API |
-| 构建工具 | Vite 6.x | 快速热更新 |
-| 后端框架 | Nest.js 10.x | 模块化架构 |
-| ORM | TypeORM 0.3.x | 数据库操作 |
-| 数据库 | SQLite (better-sqlite3) | 轻量级本地存储 |
-| 语言 | TypeScript 5.x | 类型安全 |
-| 样式 | SCSS | 组件化样式 |
-| 打包 | electron-builder | 多平台打包 |
-
----
-
-## 📁 项目结构
-
-```
-HiJot/
-├── frontend/                    # Electron + Vue3 前端
-│   ├── build/                   # 打包资源（图标等）
-│   ├── dist/                    # Vite 构建产物
-│   ├── dist-electron/           # Electron 打包产物
-│   ├── src/
-│   │   ├── assets/              # 静态资源
-│   │   ├── components/          # 通用组件
-│   │   ├── composables/         # 组合式函数
-│   │   ├── css/                 # 全局样式
-│   │   ├── types/               # TypeScript 类型定义
-│   │   ├── utils/               # 工具函数
-│   │   ├── views/               # 页面组件
-│   │   ├── App.vue              # 根组件
-│   │   ├── main.ts              # 渲染进程入口
-│   │   └── preload.js           # 预加载脚本
-│   ├── main.js                  # Electron 主进程
-│   ├── electron-builder.yml     # 打包配置
-│   ├── vite.config.ts           # Vite 配置
-│   └── package.json
-│
-├── backend/                     # Nest.js 后端
-│   ├── src/
-│   │   ├── common/              # 公共模块
-│   │   │   ├── dto/             # 通用 DTO
-│   │   │   ├── filters/         # 异常过滤器
-│   │   │   ├── interceptors/    # 拦截器
-│   │   │   └── interfaces/      # 接口定义
-│   │   ├── database/
-│   │   │   └── entities/        # 数据库实体
-│   │   ├── modules/
-│   │   │   ├── todo/            # 待办事项模块
-│   │   │   ├── essay/           # 随笔模块
-│   │   │   └── config/          # 配置模块
-│   │   ├── app.module.ts        # 根模块
-│   │   └── main.ts              # 后端入口
-│   ├── hijot.db                 # SQLite 数据库文件
-│   └── package.json
-│
-├── start.js                     # 开发环境一键启动脚本
-├── package.json                 # 根目录配置
-└── README.md
-```
-
----
-
-## 🚀 快速开始
-
-### 环境要求
-
-- **Node.js** >= 18.0.0
-- **npm** >= 8.0.0 或 **yarn**
-
-### 安装依赖
+使用 [.nvmrc](.nvmrc) 指定的 Node.js 24.22.1 和随附的 npm。在仓库根目录执行：
 
 ```bash
-# 克隆项目
 git clone https://github.com/matinalab/HiJot.git
 cd HiJot
-
-# 安装根目录依赖
-npm install
-
-# 安装后端依赖
-cd backend && npm install
-
-# 安装前端依赖
-cd ../frontend && npm install
-```
-
-### 开发模式
-
-```bash
-# 方式一：在根目录一键启动（推荐）
+npm ci
+npm run setup
 npm start
-
-# 方式二：分别启动各服务
-npm run start:backend   # 启动 Nest.js 后端（热重载）
-npm run start:vite      # 启动 Vite 开发服务器
-npm run start:electron  # 启动 Electron 窗口
 ```
 
-一键启动会同时运行：
-- 🟢 **Backend** - Nest.js 后端服务 (端口 3000)
-- 🟡 **Vite** - 前端开发服务器 (端口 5173)
-- 🟣 **Electron** - 桌面窗口（延迟 3 秒启动）
+首次启动会下载 Electron。开发模式同时启动 NestJS、Vite 和 Electron，两个服务就绪后再打开窗口。退出应用会停止这组开发进程。
 
-### 打包构建
+| 命令 | 用途 |
+| --- | --- |
+| `npm test` | 运行 Vitest，包括跨页读取和到期提醒测试 |
+| `npm run build` | 编译后端、检查前端类型并生成渲染页面 |
+| `npm run dist` | 在 Windows x64 构建安装包，输出到 `frontend/dist-electron/` |
+| `npm run smoke` | 打包后以临时用户目录启动 HiJot.exe，检查待办、统计和随笔持久化 |
+
+开发数据库为 `backend/hijot.db`。Vite 使用 `http://localhost:5173`，API 使用 `http://127.0.0.1:3000/api`。可参考 [backend/.env.example](backend/.env.example) 配置数据库。修改后端端口时，启动前同时设置环境变量 `VITE_API_BASE_URL`，例如 `http://127.0.0.1:3100`，不含 `/api`。
+
+## 代码入口
+
+| 文件或目录 | 职责 |
+| --- | --- |
+| [start.js](start.js) | 开发进程的启动与退出 |
+| [frontend/main.js](frontend/main.js) · [preload.js](frontend/src/preload.js) | 窗口、托盘、系统通知和页面可用的 IPC 通道 |
+| [frontend/backend.js](frontend/backend.js) | 启动内置服务，通过进程通信获取本次连接的端口和访问令牌 |
+| [views](frontend/src/views) · [composables](frontend/src/composables) | Vue 页面、分页请求和到期提醒 |
+| [backend/src](backend/src) | NestJS 接口、TypeORM 实体与 SQLite 存储 |
+| [build-prod.js](frontend/scripts/build-prod.js) · [electron-builder.yml](frontend/electron-builder.yml) | 准备运行时和生产依赖，生成安装包 |
+
+## 发布新版本
+
+[Desktop 工作流](.github/workflows/desktop.yml) 在 PR 和推送到 main 时运行测试和构建。推送正式版标签时，它还会打包 Windows x64、启动打包后的程序验证读写，全部通过后才创建 GitHub Release 并附上安装包。
+
+版本以 [frontend/package.json](frontend/package.json) 为准。以从 1.0.0 升级到 1.0.1 为例，在已同步的 main 分支执行：
 
 ```bash
-cd frontend
-
-# 完整生产构建（推荐）
-npm run dist:prod
-
-# 仅构建前端
-npm run build
-
-# 仅打包 Electron（需先构建前端和后端）
-npm run dist
+npm version 1.0.1 --prefix frontend --no-git-tag-version
+git add frontend/package.json frontend/package-lock.json
+git commit -m "release: HiJot 1.0.1"
+git push origin main
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
-打包产物位于 `frontend/dist-electron/` 目录：
-- **Windows**: `HiJot Setup x.x.x.exe`
-- **macOS**: `HiJot-x.x.x.dmg`
-- **Linux**: `HiJot-x.x.x.AppImage`
+标签必须与应用版本匹配。可在 [Actions](https://github.com/matinalab/HiJot/actions/workflows/desktop.yml) 查看进度。下载中断等临时故障可在原运行记录中重试失败任务；需要修改代码时使用新版本号。
 
----
-
-## ⚙️ 配置说明
-
-### 悬浮球配置
-
-| 配置项 | 说明 | 默认值 |
-|:---:|:---|:---:|
-| 透明度 | 悬浮球透明度 (0.2 - 1.0) | 0.8 |
-| 主颜色 | 主题颜色 | #49ce95 |
-| 功能开关 | 悬停展开的功能项 | 待办、随笔 |
-| 系统提醒 | 过期任务系统通知 | 关闭 |
-
-### 数据存储
-
-- **开发环境**: 数据库位于 `backend/hijot.db`
-- **生产环境**: 数据库位于用户数据目录
-  - Windows: `%APPDATA%/HiJot/hijot.db`
-  - macOS: `~/Library/Application Support/HiJot/hijot.db`
-  - Linux: `~/.config/HiJot/hijot.db`
-
----
-
-## 🔧 开发指南
-
-### 添加新模块
-
-1. 在 `backend/src/modules/` 创建新模块目录
-2. 创建 `*.module.ts`、`*.controller.ts`、`*.service.ts`
-3. 在 `app.module.ts` 中导入新模块
-4. 在 `frontend/src/views/` 创建对应页面组件
-
-### 代码规范
-
-```bash
-# 后端代码格式化
-cd backend && npm run format
-
-# 前端类型检查
-cd frontend && npm run typecheck
-
-# 运行测试
-cd frontend && npm run test
-```
-
----
-
-## 📝 更新日志
-
-### v1.0.0
-- 🎉 初始版本发布
-- ✅ 悬浮球基础功能
-- ✅ 待办事项 CRUD
-- ✅ 随笔记录功能
-- ✅ 配置管理
-- ✅ 系统托盘
-- ✅ Windows 打包支持
-
----
-
-## 🤝 致谢
-
-- [HiLoop](https://github.com/baday19/HiLoop) - 项目设计参考与灵感来源
-- [Electron](https://www.electronjs.org/) - 跨平台桌面应用框架
-- [Vue.js](https://vuejs.org/) - 渐进式 JavaScript 框架
-- [Nest.js](https://nestjs.com/) - Node.js 服务端框架
-- [Vite](https://vitejs.dev/) - 下一代前端构建工具
-
----
-
-## 📄 License
-
-[MIT](LICENSE) © HiJot
-
----
-
-<p align="center">
-  如果这个项目对你有帮助，欢迎 ⭐ Star 支持一下！
-</p>
+设计灵感来自 [HiLoop](https://github.com/baday19/HiLoop)。项目采用 [MIT 许可证](LICENSE)。

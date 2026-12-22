@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import compression from 'vite-plugin-compression'
 import { createHtmlPlugin } from 'vite-plugin-html'
 import { resolve } from 'path'
 
@@ -11,22 +10,6 @@ export default defineConfig({
     createHtmlPlugin({
       minify: true,
     }),
-    // Gzip压缩
-    compression({
-      verbose: true,
-      disable: false,
-      threshold: 10240,
-      algorithm: 'gzip',
-      ext: '.gz',
-    }),
-    // Brotli压缩（可选，更高压缩率）
-    compression({
-      verbose: true,
-      disable: false,
-      threshold: 10240,
-      algorithm: 'brotliCompress',
-      ext: '.br',
-    }),
   ],
   base: './',
   resolve: {
@@ -36,7 +19,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: '0.0.0.0',
+    strictPort: true,
+    host: 'localhost',
   },
   build: {
     outDir: 'dist',
@@ -45,7 +29,7 @@ export default defineConfig({
     minify: 'terser',
     terserOptions: {
       compress: {
-        drop_console: true,
+        pure_funcs: ['console.log', 'console.debug'],
         drop_debugger: true,
       },
       format: {
@@ -83,4 +67,3 @@ export default defineConfig({
     sourcemap: false,
   },
 })
-

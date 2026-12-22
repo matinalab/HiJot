@@ -143,7 +143,7 @@ import { useContextMenu } from '../composables/useContextMenu'
 import { useApi } from '../composables/useApi'
 import { sendIpc, onIpc } from '../utils/electron'
 import DatePicker from '../components/DatePicker/index.vue'
-import type { Todo, TodoStats } from '../types/api'
+import type { Todo } from '../types/api'
 
 export default {
   name: 'Todo',
@@ -151,7 +151,7 @@ export default {
     DatePicker
   },
   setup() {
-    const { get, post, patch, del, loading } = useApi()
+    const { getAll, post, patch, del, loading } = useApi()
     const { 
       menuVisible, 
       menuPosition, 
@@ -187,22 +187,6 @@ export default {
       if (!flag) resetForm()
     }
 
-    // 重新拉取统计并通知悬浮球
-    const refreshStatsAndNotify = async () => {
-      try {
-        const response = await get<TodoStats>('/todo/stats')
-        const stats = {
-          overdue: response.data?.overdue || 0,
-          pending: response.data?.pending || 0
-        }
-        setCache('/todo/stats', {}, stats, Number.MAX_SAFE_INTEGER)
-        // 发送统计更新事件
-        sendIpc('stats-updated')
-      } catch (error) {
-        console.error('刷新统计失败:', error)
-      }
-    }
-
     // 提交待办
     const submitTodo = async () => {
       if (!formContent.value.trim()) {
@@ -217,7 +201,8 @@ export default {
         if (isEdit) {
           const updateData = {
             content: formContent.value,
-            endTime
+            endTime,
+            isReminded: endTime === allTodos.value.find(todo => todo.id === editingId.value)?.endTime ? undefined : false
           }
           await patch(`/todo/${editingId.value}`, updateData)
           
@@ -256,11 +241,10 @@ export default {
         
         // 清除待办列表缓存
         clearCache('/todo/all', {})
-        await refreshStatsAndNotify()
+        sendIpc('stats-updated')
         // 通知提醒数据已更新
         sendIpc('todo-updated')
-        // 重新获取列表
-        await getTodoList()
+        if (!window.electronAPI) await getTodoList()
       } catch (error) {
         const err = error as { response?: { data?: unknown } }
         console.error('提交待办失败:', err?.response?.data || err)
@@ -284,9 +268,9 @@ export default {
           allTodos.value = cachedAll
         }
         
-        const response = await get<Todo[]>('/todo')
+        const todos = await getAll<Todo>('/todo', { showLoading: false })
         
-        allTodos.value = response.data.filter(item => item.status === 0 || item.status === 1)
+        allTodos.value = todos.filter(item => item.status === 0 || item.status === 1)
         
         // 更新缓存
         setCache(todoCacheKey, {}, allTodos.value, 2 * 60 * 1000)
@@ -323,11 +307,10 @@ export default {
         
         // 清除相关缓存
         clearCache('/todo/all', {})
-        await refreshStatsAndNotify()
+        sendIpc('stats-updated')
         // 通知提醒数据已更新
         sendIpc('todo-updated')
-        // 重新获取列表
-        await getTodoList()
+        if (!window.electronAPI) await getTodoList()
       } catch (error) {
         console.error('更新状态失败:', error)
         showError('操作失败')
@@ -350,11 +333,10 @@ export default {
         
         // 清除相关缓存
         clearCache('/todo/all', {})
-        await refreshStatsAndNotify()
+        sendIpc('stats-updated')
         // 通知提醒数据已更新
         sendIpc('todo-updated')
-        // 重新获取列表
-        await getTodoList()
+        if (!window.electronAPI) await getTodoList()
       } catch (error) {
         console.error('删除待办失败:', error)
         showError('删除失败')

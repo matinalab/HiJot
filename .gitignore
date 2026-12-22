@@ -1,6 +1,6 @@
 # Dependencies
 node_modules/
-package-lock.json
+backend/prod_build/
 pnpm-lock.yaml
 yarn.lock
 
@@ -42,6 +42,7 @@ pnpm-debug.log*
 
 # Database
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
 

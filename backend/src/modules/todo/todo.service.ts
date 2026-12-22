@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { Todo } from '@/database/entities/todo.entity';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
@@ -33,8 +33,8 @@ export class TodoService {
     status?: number,
   ): Promise<PaginatedResult<Todo>> {
     const [data, total] = await this.todoRepository.findAndCount({
-      where: status !== undefined ? { status } : undefined,
-      order: { endTime: 'DESC' },
+      where: status !== undefined ? { status } : { status: Not(2) },
+      order: { endTime: 'DESC', id: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
     });

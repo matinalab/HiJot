@@ -115,9 +115,9 @@
 </template>
 
 <script lang="ts">
+import DOMPurify from 'dompurify'
 import { ref, onMounted, computed, nextTick } from 'vue'
 import { getMainColor, buildCssVars } from '../utils/theme'
-import { getCache, setCache, clearCache } from '../utils/apiCache'
 import { formatTime, extractTitleFromHtml } from '../utils/format'
 import { showSuccess, showError } from '../utils/toast'
 import { useContextMenu } from '../composables/useContextMenu'
@@ -136,7 +136,7 @@ interface EssayDisplay {
 export default {
   name: 'Essay',
   setup() {
-    const { get, post, patch, del, loading } = useApi()
+    const { getAll, post, patch, del, loading } = useApi()
     const { 
       menuVisible, 
       menuPosition, 
@@ -171,7 +171,7 @@ export default {
 
     // 提交随心记
     const submitEssay = async () => {
-      const content = editingEssay.value?.innerHTML?.trim()
+      const content = DOMPurify.sanitize(editingEssay.value?.innerHTML.trim() || '')
       const pureContent = content?.replace(/<[^>]+>/g, '').trim()
       
       if ((!title.value || !title.value.trim()) && !pureContent) {
@@ -218,9 +218,6 @@ export default {
           showSuccess('添加成功')
         }
 
-        // 清除缓存
-        clearCache('/essay', {})
-        
         resetForm()
         formVisible.value = false
       } catch (error) {
@@ -234,39 +231,15 @@ export default {
       try {
         loading.value = true
         
-        // 先检查缓存
-        const cached = getCache<Essay[]>('/essay', {}, 2 * 60 * 1000)
-        if (cached) {
-          essayList.value = cached.map(item => ({
-            ...item,
-            title: item.title || extractTitleFromHtml(item.content),
-            time: formatTime(item.time)
-          }))
-        }
-        
-        // 请求最新数据
-        const response = await get<Essay[]>('/essay')
-        const formattedData = response.data.map(item => ({
+        const essays = await getAll<Essay>('/essay', { showLoading: false })
+        essayList.value = essays.map(item => ({
           ...item,
+          content: DOMPurify.sanitize(item.content),
           title: item.title || extractTitleFromHtml(item.content),
           time: formatTime(item.time)
         }))
-        
-        essayList.value = formattedData
-        
-        // 更新缓存
-        setCache('/essay', {}, response.data, 2 * 60 * 1000)
       } catch (error) {
-        console.error('获取列表失败:', error)
-        // 如果请求失败，尝试使用过期缓存
-        const expiredCache = getCache<Essay[]>('/essay', {}, 10 * 60 * 1000)
-        if (expiredCache) {
-          essayList.value = expiredCache.map(item => ({
-            ...item,
-            title: item.title || extractTitleFromHtml(item.content),
-            time: formatTime(item.time)
-          }))
-        }
+        console.error('读取随笔失败', error)
       } finally {
         loading.value = false
       }
@@ -278,8 +251,6 @@ export default {
         const newStatus = item.status === 0 ? 1 : 0
         await patch(`/essay/${item.id}`, { status: newStatus })
         item.status = newStatus as 0 | 1
-        // 清除缓存
-        clearCache('/essay', {})
       } catch (error) {
         console.error('更新状态失败:', error)
         showError('操作失败')
@@ -317,8 +288,6 @@ export default {
         
         showSuccess('删除成功')
         
-        // 清除缓存
-        clearCache('/essay', {})
       } catch (error) {
         console.error('删除失败:', error)
         showError('删除失败，请检查后端服务')

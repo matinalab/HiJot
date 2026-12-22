@@ -46,6 +46,7 @@ interface UseApiReturn {
   loading: Ref<boolean>
   error: Ref<Error | null>
   request: <T>(apiCall: () => Promise<T>, options?: RequestOptions) => Promise<T>
+  getAll: <T>(url: string, options?: RequestOptions) => Promise<T[]>
   get: <T = unknown>(url: string, options?: RequestOptions) => Promise<UnwrappedResponse<T>>
   post: <T = unknown>(url: string, data?: unknown, options?: RequestOptions) => Promise<UnwrappedResponse<T>>
   patch: <T = unknown>(url: string, data?: unknown, options?: RequestOptions) => Promise<UnwrappedResponse<T>>
@@ -167,8 +168,20 @@ export function useApi(): UseApiReturn {
     return unwrapResponse(response)
   }
 
+  // 列表与提醒都需要完整的数据；由服务端返回的页数决定何时停止。
+  const getAll = async <T>(url: string, options?: RequestOptions): Promise<T[]> => {
+    const items: T[] = []
+    const separator = url.includes('?') ? '&' : '?'
+    for (let page = 1; ; page++) {
+      const result = await get<T[]>(url + separator + 'pageSize=100&page=' + page, options)
+      items.push(...result.data)
+      if (!result.attribute || page >= result.attribute.totalPages) return items
+    }
+  }
+
   return {
     api,
+    getAll,
     loading,
     error,
     request,

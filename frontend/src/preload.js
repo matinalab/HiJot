@@ -1,15 +1,8 @@
-/**
- * Preload 脚本
- * 在渲染进程加载前执行，用于安全地暴露 Node.js/Electron API
- * 
- * 注意：当前项目使用 nodeIntegration: true，此文件作为未来安全升级的准备
- * 建议未来启用 contextIsolation: true 并使用此 preload 脚本
- */
-
 const { contextBridge, ipcRenderer } = require('electron')
 
 // 安全暴露的 API
 const electronAPI = {
+  connection: ipcRenderer.sendSync('backend-connection'),
   // 发送 IPC 消息
   send: (channel, data) => {
     // 白名单通道
@@ -93,18 +86,4 @@ const electronAPI = {
   }
 }
 
-// 当 contextIsolation 启用时，使用 contextBridge 暴露 API
-// 目前项目使用 nodeIntegration: true，所以这段代码暂时不会执行
-try {
-  if (process.contextIsolated) {
-    contextBridge.exposeInMainWorld('electronAPI', electronAPI)
-  } else {
-    // 兼容模式：直接挂载到 window
-    window.electronAPI = electronAPI
-  }
-} catch (error) {
-  console.error('Preload 脚本初始化失败:', error)
-}
-
-// 导出供直接引用（当 nodeIntegration: true 时）
-module.exports = electronAPI
+contextBridge.exposeInMainWorld('electronAPI', electronAPI)

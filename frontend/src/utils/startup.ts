@@ -136,94 +136,6 @@ export class TaskScheduler {
 }
 
 /**
- * 初始化优化
- * 优化应用初始化流程
- */
-export function optimizeInitialization(): void {
-  perfMonitor.mark('app-init-start')
-
-  // 1. 预加载关键资源
-  preloadCriticalResources()
-
-  // 2. 延迟加载非关键资源
-  scheduleTask(() => {
-    preloadNonCriticalResources()
-  }, 1000)
-
-  // 3. 初始化分析和监控
-  scheduleTask(() => {
-    initializeAnalytics()
-  }, 2000)
-
-  perfMonitor.mark('app-init-end')
-  perfMonitor.measure('app-initialization', 'app-init-start', 'app-init-end')
-}
-
-/**
- * 预加载关键资源
- */
-function preloadCriticalResources(): void {
-  // 预加载关键字体
-  // preloadFont('/fonts/system.woff2', 'font/woff2')
-  
-  // 预连接到API服务器（使用本地开发服务器地址）
-  preconnectTo('http://localhost:3000')
-}
-
-/**
- * 预加载非关键资源
- */
-function preloadNonCriticalResources(): void {
-  // 预加载次要字体
-  preloadFont('/fonts/secondary.woff2', 'font/woff2')
-  
-  // 预加载图片
-  preloadImage('/images/logo.png')
-}
-
-/**
- * 预加载字体
- */
-function preloadFont(href: string, type: string): void {
-  const link = document.createElement('link')
-  link.rel = 'preload'
-  link.as = 'font'
-  link.type = type
-  link.href = href
-  link.crossOrigin = 'anonymous'
-  document.head.appendChild(link)
-}
-
-/**
- * 预加载图片
- */
-function preloadImage(src: string): void {
-  const link = document.createElement('link')
-  link.rel = 'preload'
-  link.as = 'image'
-  link.href = src
-  document.head.appendChild(link)
-}
-
-/**
- * 预连接到服务器
- */
-function preconnectTo(origin: string): void {
-  const link = document.createElement('link')
-  link.rel = 'preconnect'
-  link.href = origin
-  document.head.appendChild(link)
-}
-
-/**
- * 初始化分析
- */
-function initializeAnalytics(): void {
-  // 这里可以初始化分析工具
-  console.log('分析工具已初始化')
-}
-
-/**
  * 内存优化
  * 定期清理不需要的资源
  */
@@ -383,4 +295,3 @@ export class VirtualScroller<T> {
     return this.visibleItems
   }
 }
-

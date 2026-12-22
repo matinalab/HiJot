@@ -1,0 +1,72 @@
+name: Desktop
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: 校验正式版标签
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "正式版标签应为 v$version"
+          }
+      - run: npm ci
+      - run: npm run setup
+      - run: npm test
+      - if: github.ref_type != 'tag'
+        run: npm run build
+      - if: github.ref_type == 'tag'
+        run: npm run dist
+      - if: github.ref_type == 'tag'
+        run: npm run smoke
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-x64
+          path: frontend/dist-electron/HiJot Setup *.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: windows
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-x64
+      - name: 发布 Windows x64 安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer="HiJot Setup ${GITHUB_REF_NAME#v}.exe"
+          test -s "$installer"
+          gh release create "$GITHUB_REF_NAME" "$installer" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "HiJot $GITHUB_REF_NAME" --generate-notes \
+            --notes "Windows x64：下载并运行 **$installer**。已内置本地服务和 SQLite，无需安装 Node.js。安装包未签名。"

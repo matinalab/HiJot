@@ -72,16 +72,12 @@
 
 <script lang="ts">
 import { ref, onMounted } from 'vue'
-import { getCache, setCache } from '../utils/apiCache'
 import { showSuccess } from '../utils/toast'
 import { sendIpc, isElectron } from '../utils/electron'
-import { useApi } from '../composables/useApi'
-import type { AppConfig } from '../types/api'
 
 export default {
   name: 'Config',
   setup() {
-    const { get, post } = useApi()
     
     const defaultConfig = {
       opacity: 0.8,
@@ -91,9 +87,8 @@ export default {
       systemNotification: false
     }
     const form = ref({ ...defaultConfig })
-    const loading = ref(false)
 
-    const loadConfig = async () => {
+    const loadConfig = () => {
       // 优先从 localStorage 加载
       const storage = localStorage.getItem('hijot-config')
       if (storage) {
@@ -104,45 +99,14 @@ export default {
           console.error('解析本地配置失败:', error)
         }
       }
-
-      // 尝试从后端获取最新配置
-      try {
-        // 先检查缓存
-        const cached = getCache<AppConfig>('/config', {}, Number.MAX_SAFE_INTEGER)
-        if (cached) {       
-          form.value = { ...defaultConfig, ...cached }
-          return
-        }
-
-        loading.value = true
-        const response = await get<AppConfig>('/config', { showLoading: false, showError: false })
-        if (response?.data) {
-          const backendConfig = response.data
-          form.value = { ...defaultConfig, ...backendConfig }
-          localStorage.setItem('hijot-config', JSON.stringify(backendConfig))
-          setCache('/config', {}, backendConfig, Number.MAX_SAFE_INTEGER)
-        }
-      } catch (error) {
-        // 静默处理，使用本地配置
-      } finally {
-        loading.value = false
-      }
     }
 
-    const save = async () => {
+    const save = () => {
       const config = { ...form.value }
       
       // 保存到本地存储
       localStorage.setItem('hijot-config', JSON.stringify(config))
       
-      // 同步到后端
-      try {
-        await post('/config', config, { showLoading: false, showError: false })
-        setCache('/config', {}, config, Number.MAX_SAFE_INTEGER)
-      } catch (error) {
-        // 静默处理，本地配置已保存
-      }
-
       // 通知主进程更新配置
       const serializableConfig = JSON.parse(JSON.stringify(config))
       sendIpc('updateConfig', serializableConfig)
@@ -178,7 +142,6 @@ export default {
 
     return {
       form,
-      loading,
       save,
       reset,
       close,

@@ -32,7 +32,7 @@ export class EssayService {
     pageSize: number = 20,
   ): Promise<PaginatedResult<Essay>> {
     const [data, total] = await this.essayRepository.findAndCount({
-      order: { time: 'DESC' },
+      order: { time: 'DESC', id: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
     });

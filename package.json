@@ -1,14 +1,19 @@
 {
   "name": "hijot",
-  "version": "1.0.0",
   "private": true,
   "scripts": {
     "start": "node start.js",
-    "start:backend": "cd backend && npx nest start --watch",
-    "start:vite": "cd frontend && npx vite",
-    "start:electron": "cd frontend && npx cross-env NODE_ENV=development npx electron ."
+    "start:backend": "npm run start:dev --prefix backend",
+    "start:vite": "npm run dev --prefix frontend",
+    "start:electron": "npm run electron --prefix frontend",
+    "setup": "npm ci --prefix backend && npm ci --prefix frontend",
+    "test": "npm run test:run --prefix frontend",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "dist": "npm run dist:prod --prefix frontend",
+    "smoke": "node frontend/scripts/smoke.js"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.1",
+    "playwright-core": "^1.66.1"
   }
 }

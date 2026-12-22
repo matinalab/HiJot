@@ -18,11 +18,14 @@ compression: maximum
 files:
   - "dist/**"
   - "main.js"
+  - "backend.js"
   - "src/preload.js"
   - "src/assets/**"
   - "package.json"
 
 extraResources:
+  - from: "../backend/prod_build/runtime"
+    to: "node"
   # Backend 编译后的代码
   - from: "../backend/dist"
     to: "backend/dist"
@@ -41,7 +44,6 @@ extraResources:
       - "!**/*.map"
       - "!**/README*"
       - "!**/CHANGELOG*"
-      - "!**/LICENSE*"
       - "!**/test/**"
       - "!**/tests/**"
       - "!**/__tests__/**"
@@ -96,8 +98,6 @@ mac:
 linux:
   target:
     - AppImage
-  icon: "build/icons"
+  icon: "build/icon.png"
 
 publish: null
-
-

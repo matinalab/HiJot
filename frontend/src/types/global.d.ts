@@ -29,6 +29,7 @@ declare global {
   interface Window {
     gc?: () => void
     electronAPI?: {
+      connection: { url: string; token: string } | null
       send: (channel: IpcSendChannel, data?: unknown) => void
       on: (channel: IpcListenChannel, callback: (...args: unknown[]) => void) => () => void
       once: (channel: IpcListenChannel, callback: (...args: unknown[]) => void) => void
@@ -47,4 +48,3 @@ declare global {
 }
 
 export {}
-
