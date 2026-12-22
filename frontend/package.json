@@ -1,6 +1,6 @@
 {
   "name": "hijot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "HiJot Electron Frontend",
   "productName": "HiJot",
   "main": "main.js",
@@ -16,7 +16,9 @@
     "electron": "cross-env NODE_ENV=development electron .",
     "start": "concurrently --raw --kill-others-on-fail --kill-others \"npm:dev\" \"npm:electron\"",
     "dist": "npm run dist:prod",
-    "dist:prod": "npm run build:renderer && npm run build:backend && npm run build:prod-deps && electron-builder -c ./electron-builder.yml --publish never",
+    "dist:prod": "npm run prepare:dist && npm run package:desktop",
+    "prepare:dist": "npm run build:renderer && npm run build:backend && npm run build:prod-deps",
+    "package:desktop": "electron-builder -c ./electron-builder.yml --publish never",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -46,5 +48,9 @@
     "axios": "^1.7.9",
     "dompurify": "^3.2.4"
   },
-  "author": "HiJot Team"
+  "author": "HiJot Team",
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "js-yaml": "^4.3.3"
+  }
 }

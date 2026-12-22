@@ -47,6 +47,7 @@ const windows = {
 };
 
 let tray = null;
+let updates;
 let ready = false;
 let topFlag = true;
 
@@ -207,8 +208,30 @@ function createTray() {
   tray = new Tray(icon);
   tray.setToolTip('HiJot');
   
-  const contextMenu = createContextMenu();
-  tray.setContextMenu(contextMenu);
+  if (!isDev && process.platform === 'win32') {
+    const { createUpdates, hasPublisher } = require('./updates');
+    updates = createUpdates({
+      updater: require('electron-updater').autoUpdater,
+      signed: hasPublisher(process.resourcesPath),
+      version: app.getVersion(),
+      dialog,
+      openExternal: url => require('electron').shell.openExternal(url),
+      refresh: () => tray.setContextMenu(createContextMenu()),
+      notify: (version, click) => {
+        if (!Notification.isSupported()) return;
+        const notification = new Notification({
+          title: 'HiJot 有新版本',
+          body: '点击查看 v' + version + ' 的更新选项。',
+          icon: CONFIG.iconPath,
+        });
+        notification.on('click', click);
+        notification.show();
+      },
+    });
+    updates.start();
+    app.once('before-quit', updates.stop);
+  }
+  tray.setContextMenu(createContextMenu());
   
   tray.on('click', () => {
     if (windows.floatBall) {
@@ -251,6 +274,10 @@ function createContextMenu() {
       },
     },
   ];
+
+  if (updates) {
+    menuTemplate.push({ type: 'separator' }, updates.menuItem(), { type: 'separator' });
+  }
 
   // 开发环境添加开发者工具选项
   if (isDev) {

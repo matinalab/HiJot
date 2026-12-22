@@ -13,6 +13,8 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.verify.outputs.signed }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -39,14 +41,38 @@ jobs:
       - if: github.ref_type != 'tag'
         run: npm run build
       - if: github.ref_type == 'tag'
-        run: npm run dist
+        run: npm run prepare:dist --prefix frontend
+      - name: 构建未签名安装包
+        if: github.ref_type == 'tag' && vars.WINDOWS_SIGNING_ENABLED != 'true'
+        run: npm run package:desktop --prefix frontend
+      - name: 构建并签名 Windows 安装包
+        if: github.ref_type == 'tag' && vars.WINDOWS_SIGNING_ENABLED == 'true'
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if (!$env:WIN_CSC_LINK -or !$env:WIN_CSC_KEY_PASSWORD) {
+            throw '已启用签名，请配置 WIN_CSC_LINK 和 WIN_CSC_KEY_PASSWORD'
+          }
+          npm run package:desktop --prefix frontend -- -c.forceCodeSigning=true
+      - name: 核对更新清单、安装包和应用签名
+        if: github.ref_type == 'tag'
+        id: verify
+        env:
+          SIGNED: ${{ vars.WINDOWS_SIGNING_ENABLED == 'true' }}
+        run: |
+          ./frontend/scripts/verify-release.ps1 -RequireSignature:($env:SIGNED -eq 'true')
+          "signed=$env:SIGNED" >> $env:GITHUB_OUTPUT
       - if: github.ref_type == 'tag'
         run: npm run smoke
       - if: github.ref_type == 'tag'
         uses: actions/upload-artifact@v6
         with:
           name: windows-x64
-          path: frontend/dist-electron/HiJot Setup *.exe
+          path: |
+            frontend/dist-electron/HiJot.Setup.*.exe
+            frontend/dist-electron/HiJot.Setup.*.exe.blockmap
+            frontend/dist-electron/latest.yml
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -61,12 +87,25 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: windows-x64
-      - name: 发布 Windows x64 安装包
+      - name: 发布 Windows x64 安装包和更新清单
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ needs.windows.outputs.signed }}
         run: |
-          installer="HiJot Setup ${GITHUB_REF_NAME#v}.exe"
-          test -s "$installer"
-          gh release create "$GITHUB_REF_NAME" "$installer" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "HiJot $GITHUB_REF_NAME" --generate-notes \
-            --notes "Windows x64：下载并运行 **$installer**。已内置本地服务和 SQLite，无需安装 Node.js。安装包未签名。"
+          installer="HiJot.Setup.${GITHUB_REF_NAME#v}.exe"
+          for asset in "$installer" "$installer.blockmap" latest.yml; do
+            test -s "$asset"
+          done
+
+          notes="Windows x64：下载 **$installer**，退出 HiJot 后运行安装包。无需另装 Node.js。"
+          if [[ "$SIGNED" == "true" ]]; then
+            notes+=$'\n\n本版已通过 Windows 签名验证。使用未签名版的用户请先手动安装本版，以便后续在应用内更新。'
+          else
+            notes+=$'\n\n本版未签名，Windows 可能显示“未知发布者”。发现新版时，HiJot 会引导你到 Releases 下载。'
+          fi
+          if [[ "$GITHUB_REF_NAME" == "v1.1.0" ]]; then
+            notes+=$'\n\n**从 v1.0.0 升级**：请手动安装 v1.1.0。此后 HiJot 会自动检查新版本，也可右键悬浮球或托盘图标，选择「检查更新」。'
+          fi
+          gh release create "$GITHUB_REF_NAME" "$installer" "$installer.blockmap" latest.yml \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "HiJot $GITHUB_REF_NAME" \
+            --generate-notes --notes "$notes"

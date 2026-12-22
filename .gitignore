@@ -81,3 +81,4 @@ temp/
 *.key
 *.crt
 *.p12
+*.pfx
